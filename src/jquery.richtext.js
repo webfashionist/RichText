@@ -2609,12 +2609,26 @@
          * Fix the first line as by default the first line has no tag container
          */
         function fixFirstLine() {
-            if ($editor && !$editor.find(".richText-editor").html()) {
-                // set first line with the right tags
-                if (settings.useParagraph !== false) {
-                    $editor.find(".richText-editor").html('<p><br></p>');
-                } else {
-                    $editor.find(".richText-editor").html('<div><br></div>');
+            const $editable = $editor && $editor.find('.richText-editor');
+            const html = $editable && $editable.html();
+            // Chromium may leave a lone <br> after deleting the last character.
+            // Normalize the *empty* editor before the next character is typed
+            // and explicitly place the selection in the newly created block.
+            if ($editable && (!html || /^<br\s*\/?>$/i.test(html))) {
+                const editorElement = $editable[0];
+                const selection = window.getSelection();
+                const restoreCaret = document.activeElement === editorElement &&
+                    selection && selection.rangeCount &&
+                    editorElement.contains(selection.anchorNode);
+                const block = document.createElement(settings.useParagraph !== false ? 'p' : 'div');
+                block.appendChild(document.createElement('br'));
+                editorElement.replaceChildren(block);
+                if (restoreCaret) {
+                    const range = document.createRange();
+                    range.selectNodeContents(block);
+                    range.collapse(true);
+                    selection.removeAllRanges();
+                    selection.addRange(range);
                 }
             } else {
                 // replace tags to force <div> or <p> tags and fix issues
